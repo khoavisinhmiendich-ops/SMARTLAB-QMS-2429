@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import { supabase, explainSupabaseError } from './storage';
-import { DriveError, driveEnv, ensureFolder, uploadJson, uploadHtmlAsDoc, uploadFile, exportDocx, deleteFile, downloadText, listFiles, writeState, type DriveFile } from './drive';
+import { DriveError, driveEnv, ensureFolder, uploadZip, uploadHtmlAsDoc, exportDocx, deleteFile, downloadBuffer, listFiles, writeState, type DriveFile } from './drive';
+import { hasEnteredData, packZip, unpackBackup, ZIP_RECORD } from './backupZip';
 import { canonicalId, idVariants } from './docId';
 import * as XLSX from 'xlsx';
 import { auditLog } from './security';
@@ -8,11 +9,14 @@ import { auditLog } from './security';
 //  - "due": bản ghi không được sửa quá N ngày (mặc định 60) được chép lên Drive, kiểm tra toàn vẹn (MD5), rồi thay nội dung trong Supabase
 //    bằng một "con trỏ" nhỏ -> giải phóng dung lượng Supabase. Mở lại tài liệu thì nội dung tự lấy từ Drive (lazy restore).
 //  - "copy": chép bản sao lên Drive nhưng GIỮ nguyên dữ liệu trong Supabase.
+//  Chỉ sao lưu bản ghi ĐÃ NHẬP dữ liệu; mỗi bản ghi nén thành một tệp .zip (record.json + Word/Excel đã nhập). Không sao lưu tệp gốc và PDF.
 //  - nhập ngược: nạp tệp sao lưu từ Drive vào Supabase (thêm mới, thay con trỏ bằng nội dung thật, hoặc cập nhật bản mới hơn).
 export type Stub = { archived: true; archive: { provider: 'gdrive'; fileId: string; md5?: string; bytes: number; archivedAt: string; version: number; name: string }; savedAt?: number };
 export const isStub = (d: any): d is Stub => !!d && typeof d === 'object' && d.archived === true && !!d.archive && typeof d.archive.fileId === 'string';
 const SCHEMA = 'smartlab-qms-archive-v1';
 const MIN_BYTES = 8192; // bản ghi nhỏ hơn không đáng chuyển đi
+// Tài liệu PDF: mặc định chỉ sao lưu GHI CHÚ/dữ liệu đã nhập (rất nhỏ), không bao giờ sao lưu tệp PDF. Đặt DRIVE_BACKUP_SKIP_PDF=1 để bỏ cả ghi chú của tài liệu PDF.
+const isPdfDoc = (docId: string) => { try { return /\.pdf$/i.test(Buffer.from(docId, 'base64url').toString('utf8')); } catch { return false; } };
 const did = (docId: string) => crypto.createHash('sha1').update(docId).digest('hex');
 function readable(docId: string): string {
   let base = docId;
@@ -46,26 +50,22 @@ function sheetsToXlsx(sheets: Record<string, unknown>, order?: unknown): Buffer 
   }
   return n ? (XLSX.write(out, { type: 'buffer', bookType: 'xlsx' }) as Buffer) : null;
 }
-// Tạo tệp ĐÃ NHẬP: Word -> .docx thật (qua Google Docs tạm), Excel -> .xlsx thật. Trả về true nếu vừa tạo mới. Lỗi không ảnh hưởng sao lưu chính.
-async function editedCopy(row: Row, ver: number, folder: string): Promise<boolean> {
+// Tạo tệp ĐÃ NHẬP để đưa vào gói zip: Word -> .docx thật (qua Google Docs tạm), Excel -> .xlsx thật. Không tải lên riêng (tránh nhiều tệp rời). Lỗi không ảnh hưởng sao lưu chính.
+async function editedFile(row: Row, ver: number, folder: string): Promise<{ name: string; buf: Buffer } | null> {
   try {
     const raw = typeof row.data?.editedContent === 'string' ? row.data.editedContent : '';
-    if (!raw.trim() || raw.length > 9_000_000) return false;
-    const props = { vdid: did(row.document_id), ver: String(ver), kind: 'view2' };
-    const q = "appProperties has { key='vdid' and value='" + props.vdid + "' } and appProperties has { key='ver' and value='" + props.ver + "' } and appProperties has { key='kind' and value='view2' }";
-    if ((await listFiles(folder, q, undefined, 1)).files.length) return false;
+    if (!raw.trim() || raw.length > 9_000_000) return null;
     const base = readable(row.document_id) + ' (đã nhập v' + ver + ')';
     if (raw.trim().startsWith('{')) { // Excel: {"v":2,"sheets":{"<tên sheet>":"<html>"}}
       let o: any = null; try { o = JSON.parse(raw); } catch { /* không phải JSON Excel */ }
-      if (o?.sheets && typeof o.sheets === 'object') { const buf = sheetsToXlsx(o.sheets, o.names); if (!buf) return false; await uploadFile(base + '.xlsx', buf, XLSX_MIME, props, folder); return true; }
+      if (o?.sheets && typeof o.sheets === 'object') { const buf = sheetsToXlsx(o.sheets, o.names); return buf ? { name: base + '.xlsx', buf } : null; }
     }
     const note = typeof row.data?.note === 'string' && row.data.note.trim() ? '<p><b>Ghi chú:</b> ' + escHtml(row.data.note) + '</p><hr>' : '';
     const page = '<!doctype html><html><head><meta charset="utf-8"><style>table{border-collapse:collapse}td,th{vertical-align:top}</style><title>' + escHtml(readable(row.document_id)) + '</title></head><body>' + note + raw + '</body></html>';
     const tmp = await uploadHtmlAsDoc(base + ' (tạm)', page, { kind: 'tmp' }, folder);
-    try { const buf = await exportDocx(tmp.id); await uploadFile(base + '.docx', buf, MIME['.docx'], props, folder); }
+    try { return { name: base + '.docx', buf: await exportDocx(tmp.id) }; }
     finally { await deleteFile(tmp.id).catch(() => {}); }
-    return true;
-  } catch { return false; }
+  } catch { return null; }
 }
 const payloadOf = (row: Row, ts: string) => ({ schema: SCHEMA, document_id: row.document_id, form_id: row.form_id ?? null, user_id: row.user_id, version: Number(row.version) || 0, created_at: row.created_at, updated_at: row.updated_at, archived_at: ts, data: row.data });
 
@@ -94,14 +94,19 @@ export async function runArchive(opts: { mode?: 'due' | 'copy'; limit?: number; 
         const text = JSON.stringify(row.data ?? {});
         if (mode === 'due' && Buffer.byteLength(text) < MIN_BYTES) { run.skipped++; continue; }
         if (!row.data || (typeof row.data === 'object' && !Object.keys(row.data).length)) { run.skipped++; continue; }
+        if (process.env.DRIVE_BACKUP_SKIP_PDF === '1' && isPdfDoc(row.document_id)) { run.skipped++; continue; }
+        if (!hasEnteredData(row.data)) { run.skipped++; continue; } // chỉ sao lưu bản ghi ĐÃ NHẬP dữ liệu (ghi chú / nội dung Word-Excel đã sửa)
         if (worked >= limit || Date.now() - t0 > maxMs) { run.done = false; break outer; }
         try {
           const ver = Number(row.version) || 0;
-          if (mode === 'copy' && await driveHas(folder, row.document_id, ver)) { if (await editedCopy(row, ver, folder)) worked++; run.skipped++; continue; } // đã có bản JSON: vẫn bổ sung tệp gốc nếu còn thiếu
+          if (mode === 'copy' && await driveHas(folder, row.document_id, ver)) { run.skipped++; continue; } // phiên bản này đã có trên Drive
           const ts = new Date().toISOString();
-          const up = await uploadJson(readable(row.document_id) + '__v' + ver + '__' + ts.replace(/[:.]/g, '-') + '.json', payloadOf(row, ts), { did: did(row.document_id), ver: String(ver), kind: mode === 'due' ? 'archive' : 'copy' }, folder);
+          // Một gói .zip cho mỗi bản ghi: record.json (khôi phục) + tệp Word/Excel đã nhập (mở xem). Không có tệp gốc, không có PDF.
+          const ed = await editedFile(row, ver, folder);
+          const zip = await packZip([{ name: ZIP_RECORD, data: JSON.stringify(payloadOf(row, ts)) }, ...(ed ? [{ name: ed.name, data: ed.buf }] : [])]);
+          const up = await uploadZip(readable(row.document_id) + '__v' + ver + '__' + ts.replace(/[:.]/g, '-') + '.zip', zip, { did: did(row.document_id), ver: String(ver), kind: mode === 'due' ? 'archive' : 'copy', fmt: 'zip' }, folder);
           if (up.md5 && up.md5 !== up.localMd5) throw new Error('Kiểm tra toàn vẹn MD5 không khớp sau khi tải lên Drive (không xóa dữ liệu trong Supabase).');
-          worked++; run.bytes += up.size; await editedCopy(row, ver, folder);
+          worked++; run.bytes += up.size;
           if (mode === 'copy') { run.copied++; continue; }
           const stub: Stub = { archived: true, archive: { provider: 'gdrive', fileId: up.id, md5: up.md5 || up.localMd5, bytes: up.size, archivedAt: ts, version: ver, name: readable(row.document_id) }, savedAt: Number(row.data?.savedAt) || undefined };
           let u = db.from('form_records').update({ data: stub }).eq('id', row.id).eq('updated_at', row.updated_at);
@@ -127,10 +132,10 @@ export async function runArchive(opts: { mode?: 'due' | 'copy'; limit?: number; 
 
 // Lấy lại nội dung thật từ Drive cho một "con trỏ" (dùng khi mở tài liệu đã được lưu trữ).
 export async function rehydrate(stub: Stub): Promise<any> {
-  const text = await downloadText(stub.archive.fileId);
-  let obj: any; try { obj = JSON.parse(text); } catch { throw new DriveError('corrupt', 'Tệp sao lưu trên Drive bị hỏng (không đọc được JSON).'); }
+  const buf = await downloadBuffer(stub.archive.fileId); // .zip (mới) hoặc .json (bản lưu trữ cũ): cả hai đều đọc được
+  if (stub.archive.md5) { const m = crypto.createHash('md5').update(buf).digest('hex'); if (m !== stub.archive.md5) throw new DriveError('corrupt', 'Tệp sao lưu trên Drive đã bị thay đổi (MD5 không khớp).'); }
+  let obj: any; try { obj = (await unpackBackup(buf)).obj; } catch { throw new DriveError('corrupt', 'Tệp sao lưu trên Drive bị hỏng (không đọc được gói zip/JSON).'); }
   if (obj?.schema !== SCHEMA || obj.data === undefined) throw new DriveError('corrupt', 'Tệp trên Drive không phải bản sao lưu của ứng dụng.');
-  if (stub.archive.md5) { const m = crypto.createHash('md5').update(Buffer.from(text, 'utf8')).digest('hex'); if (m !== stub.archive.md5) throw new DriveError('corrupt', 'Tệp sao lưu trên Drive đã bị thay đổi (MD5 không khớp).'); }
   return obj.data;
 }
 
@@ -148,7 +153,7 @@ export async function importFromDrive(o: { fileIds?: string[]; all?: boolean; pa
   if (o.all) { const l = await listArchive(o.pageToken, 25); ids = l.files.sort((a, b) => (Number(a.appProperties.ver) || 0) - (Number(b.appProperties.ver) || 0)).map((f) => f.id); out.nextPageToken = l.nextPageToken; }
   for (const fid of ids.slice(0, 50)) {
     try {
-      const obj: any = JSON.parse(await downloadText(fid));
+      const obj: any = (await unpackBackup(await downloadBuffer(fid))).obj; // .zip hoặc .json cũ
       if (obj?.schema !== SCHEMA || !obj.document_id || obj.data === undefined) { out.skipped++; continue; }
       const docId = canonicalId(String(obj.document_id)); const user = String(obj.user_id || 'anonymous'); const ver = Number(obj.version) || 0;
       const ex = await db.from('form_records').select('id,version,data,document_id').in('document_id', idVariants(docId)).eq('user_id', user).order('updated_at', { ascending: false }).limit(1);

@@ -58,7 +58,7 @@ export default function BackupPage() {
       if (r.errors?.length) add('Cảnh báo: ' + r.errors.join(' | '));
       if (r.done || (r.archived + r.copied) === 0) break;
     }
-    add((mode === 'due' ? 'Đã chuyển ' + tot.archived + ' bản ghi cũ lên Drive (giải phóng Supabase ~' + fmtBytes(tot.bytes) + ')' : 'Đã chép ' + tot.copied + ' bản sao lên Drive') + '; bỏ qua ' + tot.skipped + ', có người vừa sửa ' + tot.raced + ', lỗi ' + tot.failed + '.');
+    add((mode === 'due' ? 'Đã chuyển ' + tot.archived + ' bản ghi cũ lên Drive (giải phóng Supabase ~' + fmtBytes(tot.bytes) + ')' : 'Đã chép ' + tot.copied + ' bản ghi đã nhập lên Drive (nén zip, ' + fmtBytes(tot.bytes) + ')') + '; bỏ qua ' + tot.skipped + ', có người vừa sửa ' + tot.raced + ', lỗi ' + tot.failed + '.');
   });
 
   const listFiles = (more = false) => run('list', async () => {
@@ -90,7 +90,7 @@ export default function BackupPage() {
   const backupLocal = () => run('local', async () => {
     const all = await idbAll(); const conf = await idbConflicts();
     const j: any = await api('/api/drive/local-backup', { method: 'POST', body: JSON.stringify({ records: all, conflicts: conf }) });
-    add(j.ok === false ? 'Sao lưu dữ liệu trình duyệt lên Drive lỗi: ' + j.error : 'Đã sao lưu ' + j.count + ' bản ghi từ trình duyệt lên Google Drive (' + fmtBytes(j.bytes) + ').');
+    add(j.ok === false ? 'Sao lưu dữ liệu trình duyệt lên Drive lỗi: ' + j.error : (j.count ? 'Đã sao lưu ' + j.count + ' bản ghi đã nhập từ trình duyệt lên Google Drive (gói zip ' + fmtBytes(j.bytes) + ').' : 'Không có bản ghi nào đã nhập dữ liệu để sao lưu.'));
   });
   const exportLocal = async () => {
     const blob = new Blob([JSON.stringify({ schema: 'smartlab-qms-browser-backup-v1', saved_at: new Date().toISOString(), records: await idbAll(), conflicts: await idbConflicts() })], { type: 'application/json' });
@@ -131,12 +131,12 @@ export default function BackupPage() {
             </div>
             <div className="backup-actions">
               <button className="btn primary" disabled={!!busy || !st.supabaseConfigured} onClick={() => archive('due')}>{busy === 'due' ? 'Đang lưu trữ…' : 'Lưu trữ ngay bản ghi cũ (giải phóng Supabase)'}</button>
-              <button className="btn" disabled={!!busy || !st.supabaseConfigured} onClick={() => archive('copy')}>{busy === 'copy' ? 'Đang sao lưu…' : 'Sao lưu bản sao toàn bộ (giữ nguyên Supabase)'}</button>
+              <button className="btn" disabled={!!busy || !st.supabaseConfigured} onClick={() => archive('copy')}>{busy === 'copy' ? 'Đang sao lưu…' : 'Sao lưu dữ liệu đã nhập (nén zip, giữ nguyên Supabase)'}</button>
               <a className="btn" href="/api/drive/connect">Kết nối lại</a>
             </div>
             {!st.supabaseConfigured && <p className="meta">Chưa cấu hình Supabase nên chưa có dữ liệu để lưu trữ.</p>}
             {lr && <p className="meta">Lần chạy gần nhất ({fmtTime(lr.at)}, {lr.mode === 'due' ? 'lưu trữ' : 'sao lưu bản sao'}): xem {lr.scanned}, chuyển {lr.archived}, chép {lr.copied}, bỏ qua {lr.skipped}, lỗi {lr.failed}{lr.errors?.length ? ' — ' + lr.errors[0] : ''}.</p>}
-            <p className="meta">Tự động: máy chủ Node kiểm tra mỗi 6 giờ; trên Vercel dùng lịch trong <code>vercel.json</code> (cần đặt <code>CRON_SECRET</code>{st.cronConfigured ? ' — đã đặt' : ' — chưa đặt'}). Mở lại tài liệu đã lưu trữ thì nội dung tự lấy về từ Drive.</p>
+            <p className="meta">Chỉ sao lưu dữ liệu đã nhập (ghi chú, nội dung Word/Excel đã sửa), không sao lưu tệp gốc và PDF; mỗi bản ghi được nén thành một tệp <code>.zip</code> (gồm <code>record.json</code> và tệp Word/Excel đã nhập). Tự động: máy chủ Node kiểm tra mỗi 6 giờ; trên Vercel dùng lịch trong <code>vercel.json</code> (cần đặt <code>CRON_SECRET</code>{st.cronConfigured ? ' — đã đặt' : ' — chưa đặt'}). Mở lại tài liệu đã lưu trữ thì nội dung tự lấy về từ Drive.</p>
           </>
         )}
       </section>

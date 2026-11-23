@@ -315,7 +315,7 @@ body .gate-submit{background:linear-gradient(135deg,var(--c-brand),var(--c-teal)
  body .layout .sidebar-bottom{display:block}
  body .layout .side-label:first-of-type{display:flex}
  body .layout .sidebar .chapter{display:flex;width:100%;max-width:none;margin:2px 0;font-size:15px!important;min-height:46px}
- body .layout .sidebar .chapter-name{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;line-clamp:2;-webkit-box-orient:vertical}
+ body .layout .sidebar .chapter-name{white-space:normal;display:block;overflow:visible;overflow-wrap:anywhere}
  body .layout .sidebar .side-label{padding:14px 10px 6px}
  .nav-scrim{display:block;position:fixed;inset:0;z-index:80;background:rgba(10,32,54,.5);backdrop-filter:blur(2px);opacity:0;pointer-events:none;transition:opacity .25s}
  body .layout.nav-open .nav-scrim{opacity:1;pointer-events:auto}
@@ -679,8 +679,8 @@ html body .lk .cooky,html body .lk .cooky *{font-family:'Choco Cooky','Itim Cook
  .ms-item{display:flex;align-items:center;gap:12px;min-height:64px;padding:8px 6px;border-bottom:1px solid var(--c-line2);color:var(--c-ink);text-decoration:none}
  .ms-item:active{background:#eef5fc}
  .ms-copy{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
- .ms-copy strong{font-size:15px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
- .ms-copy small{font-size:12.5px;color:var(--c-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ .ms-copy strong{font-size:15px;line-height:1.35;display:block;overflow:visible;overflow-wrap:anywhere}
+ .ms-copy small{font-size:12.5px;color:var(--c-muted);white-space:normal;overflow-wrap:anywhere}
  .ms-go{font-size:22px;color:#8aa6bf}
  .ms-count{margin:12px 4px 4px;font-size:13.5px;font-weight:700;color:var(--c-ink2)}
  .ms-hint{margin:20px 6px;font-size:14px;line-height:1.6;color:var(--c-muted);text-align:center}
@@ -744,22 +744,24 @@ html body .lk .cooky,html body .lk .cooky *{font-family:'Choco Cooky','Itim Cook
 
  /* ---- Danh sách tài liệu: hàng gọn, chạm cả hàng để mở ---- */
  body .document-grid{gap:0;border:1px solid var(--c-line);border-radius:16px;background:#fff;overflow:hidden}
- body .document-card{position:relative;display:grid;grid-template-columns:44px minmax(0,1fr) auto;grid-template-areas:"ty ti ac" "ty me ac";column-gap:12px;row-gap:2px;align-items:center;min-height:72px;padding:10px 6px 10px 12px;border:0;border-bottom:1px solid var(--c-line2);border-radius:0;box-shadow:none;background:#fff}
+ body .document-card{position:relative;display:grid;grid-template-columns:44px minmax(0,1fr) 44px;grid-template-areas:"ty ti ac" "ty me ac";column-gap:12px;row-gap:2px;align-items:center;min-height:72px;padding:10px 6px 10px 12px;border:0;border-bottom:1px solid var(--c-line2);border-radius:0;box-shadow:none;background:#fff}
  body .document-card:last-child{border-bottom:0}
  body .document-card:hover{transform:none;box-shadow:none}
  body .document-card:active{background:#eef5fc}
  body .document-card .doc-type{grid-area:ty;position:static;width:40px;height:46px;margin:0;font-size:11px}
  body .document-card .doc-card-top{display:none}
- body .document-card h3{grid-area:ti;margin:0;min-height:0;font-size:15px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+ body .document-card h3{grid-area:ti;margin:0;min-height:0;font-size:15px;line-height:1.35;display:block;overflow:visible;overflow-wrap:anywhere}
  body .doc-title-link{color:var(--c-ink)}
  body .doc-title-link::after{content:"";position:absolute;inset:0;z-index:1}
- body .document-card .doc-meta{grid-area:me;min-width:0;font-size:12.5px;white-space:nowrap;overflow:hidden}
- body .document-card .doc-meta span:first-child{overflow:hidden;text-overflow:ellipsis}
- body .document-card .doc-card-footer{grid-area:ac;display:flex;align-items:center;border:0;padding:0;margin:0;gap:0}
+ body .document-card .doc-meta{grid-area:me;display:block;min-width:0;font-size:12.5px;line-height:1.4;white-space:normal;overflow:visible;overflow-wrap:anywhere}
+ body .document-card .doc-meta span{display:inline;overflow:visible;white-space:normal}
+  body .document-card .doc-meta span+span{margin-left:4px}
+  body .document-card .doc-meta .meta-dup{display:none}
+ body .document-card .doc-card-footer{grid-area:ac;display:flex;align-items:center;align-self:end;border:0;padding:0;margin:0;gap:0}
  body .document-card .doc-extension,body .document-card .doc-view-action{display:none}
  body .document-card .doc-actions{display:flex;gap:0}
  body .document-card .doc-actions a[download]{position:relative;z-index:2;display:grid;place-items:center;width:44px;height:44px;border:0;border-radius:12px;background:transparent;font-size:20px;color:var(--c-ink2)}
- body .document-card .doc-pin{position:relative;z-index:2;display:grid;grid-area:ac;place-items:center;width:44px;height:44px;border:0;background:transparent;color:#9db2c6;margin-right:44px;justify-self:end}
+ body .document-card .doc-pin{position:relative;z-index:2;display:grid;grid-area:ac;place-items:center;width:44px;height:44px;border:0;background:transparent;color:#9db2c6;margin:0;align-self:start;justify-self:end}
  body .document-card .doc-pin svg,.doc-pin-btn svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round}
  body .document-card .doc-pin[aria-pressed="true"],.doc-pin-btn[aria-pressed="true"]{color:#d99a1b}
  body .document-card .doc-pin[aria-pressed="true"] svg,.doc-pin-btn[aria-pressed="true"] svg{fill:currentColor}
@@ -778,10 +780,10 @@ html body .lk .cooky,html body .lk .cooky *{font-family:'Choco Cooky','Itim Cook
  body .viewer-head{position:sticky;top:0;z-index:30;display:flex;align-items:center;gap:8px;padding:calc(8px + env(safe-area-inset-top)) 10px 8px;background:#ffffffee;backdrop-filter:blur(12px);border-bottom:1px solid var(--c-line)}
  body .viewer-head>div:first-child{flex:1;min-width:0;gap:8px!important}
  body .viewer-head>div:first-child>.btn{min-height:44px;padding:0 12px;font-size:14px}
- body .viewer-head strong{display:-webkit-box;-webkit-line-clamp:2;line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:15px;line-height:1.3}
- body .viewer-head .meta{font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:56vw}
+ body .viewer-head strong{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:15px;line-height:1.3}
+ body .viewer-head .meta{display:none}
  .doc-pin-btn{display:grid;place-items:center;flex:none;width:44px;height:44px;border:1px solid var(--c-line);border-radius:12px;background:#fff;color:#9db2c6}
- body .viewer-head .actions{position:fixed;left:0;right:0;bottom:0;z-index:60;display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:8px 10px calc(8px + env(safe-area-inset-bottom));background:#fffffff2;backdrop-filter:blur(14px);border-top:1px solid var(--c-line);box-shadow:0 -8px 24px #10243a14}
+ body .viewer-head .actions{position:fixed;left:0;right:0;bottom:0;z-index:60;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px;padding:8px max(10px,env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));background:#fffffff2;backdrop-filter:blur(14px);border-top:1px solid var(--c-line);box-shadow:0 -8px 24px #10243a14}
  body .viewer-head .actions .btn{min-height:50px;width:100%;padding:0 6px;font-size:13px;line-height:1.2;white-space:normal;text-align:center;justify-content:center;border-radius:14px}
  body .viewer-head .actions .btn:first-child{display:none}
  body .edit-banner{display:block;margin:0;padding:8px 12px;font-size:12px;line-height:1.45;border-radius:0}
@@ -818,8 +820,11 @@ html body .lk .cooky,html body .lk .cooky *{font-family:'Choco Cooky','Itim Cook
  body .crit-detail .section-heading h2{font-size:18px;line-height:1.3}
  body .crit-detail .library-tools{display:grid;grid-template-columns:1fr auto;gap:8px}
  body .crit-item{padding:12px}
- body .crit-item-head{display:grid;grid-template-columns:auto 1fr;gap:6px 10px;align-items:start}
- body .crit-item-head .crit-title{grid-column:1/-1;order:3}
+ body .crit-item-head{display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"id pts badge" "title title title";gap:6px 10px;align-items:center}
+ body .crit-item-head .crit-id{grid-area:id}
+  body .crit-item-head .crit-pts{grid-area:pts}
+  body .crit-item-head .crit-badge{grid-area:badge;white-space:normal;text-align:center}
+  body .crit-item-head .crit-title{grid-area:title}
  body .crit-mark-btns{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;width:100%;margin-top:8px}
  body .crit-mbtn{min-height:46px;font-size:14px;border-radius:12px}
  body.crit-open .mnav,body.crit-open .chat-launcher{display:none}
@@ -829,8 +834,11 @@ html body .lk .cooky,html body .lk .cooky *{font-family:'Choco Cooky','Itim Cook
  body .backup-page .btn{min-height:46px}
  body .backup-page pre,body .backup-page code{white-space:pre-wrap;word-break:break-word}
 }
+@media(max-width:700px){
+ body .live-clock{display:none}
+}
 @media(max-width:380px){
- body .brand-text{display:none}
+ body .header-right .install-btn{display:none}
  .mnav a span,.mnav button span:not(:first-child),.mnav .mnav-search em{font-size:10.5px}
 }
 @media(prefers-reduced-motion:reduce){.ms,.msheet,.msheet-back{animation:none}}
@@ -1252,4 +1260,168 @@ html.tech body .folder-tai-lieu-khac .folder-icon{background:#5fd0ff22;color:#8f
 @media(max-width:700px){
  body .header-right .theme-toggle{display:none}
  body .brand-text strong{white-space:nowrap;font-size:15.5px}
+}
+
+/* =====================================================================
+   v7 — Rà soát & tối ưu giao diện điện thoại (không đổi giao diện máy tính).
+   Mọi quy tắc dưới đây nằm trong media query ≤950px / ≤700px / cảm ứng,
+   hoặc là lớp mới ẩn mặc định. Các quy tắc cũ bị thay thế đã được sửa tại chỗ ở trên.
+   ===================================================================== */
+.nav-close,.viewer-fulltitle,.crit-save-in{display:none}
+
+/* ---- ≤950px: đầu trang, ngăn kéo, ô nhập ---- */
+@media(max-width:950px){
+  body .header-right>*{flex:none}
+  body .brand-mark{flex:0 1 auto;min-width:0;min-height:44px}
+  body .brand-symbol{flex:none}
+  body .brand-text{min-width:0}
+  body .brand-text strong{white-space:nowrap}
+  body .header-lock-button{flex:none;min-width:44px}
+  body .header{padding-left:max(12px,env(safe-area-inset-left));padding-right:max(12px,env(safe-area-inset-right))}
+  .nav-toggle{width:44px;height:44px}
+  .nav-close{display:grid;place-items:center;position:absolute;right:10px;top:calc(10px + env(safe-area-inset-top));z-index:2;width:44px;height:44px;border:1px solid var(--c-line);border-radius:12px;background:transparent;color:var(--c-ink2)}
+  .nav-close svg{width:22px;height:22px;stroke-width:2}
+  body .layout .side-profile{padding-right:60px}
+  body .layout .sidebar{overflow-y:auto;overscroll-behavior:contain}
+  body .layout .sidebar .chapter{min-height:46px}
+  html.tech .nav-close{background:#ffffff0d;border-color:#8fc4ee33;color:#d4e8f6}
+  /* ô tìm kiếm toàn màn hình: không tràn mép phải */
+  .ms-bar{min-width:0;padding-left:max(10px,env(safe-area-inset-left));padding-right:max(10px,env(safe-area-inset-right))}
+  .ms-field{min-width:0}
+  .ms-body{padding-left:max(12px,env(safe-area-inset-left));padding-right:max(12px,env(safe-area-inset-right))}
+  /* danh sách "Đã ghim / Mở gần đây": hiện đủ tên */
+  .m-list .recent-copy strong,.recent-fold .recent-copy strong{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}
+  .m-list .recent-copy small,.recent-fold .recent-copy small{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}
+  /* bảng "Thêm": 3 nút cuối tự xuống dòng thay vì bị bóp */
+  .msheet-foot{flex-wrap:wrap}
+  .msheet-foot>*{flex:1 1 150px;min-width:0}
+  .msheet-foot .install-btn.install-compact span{display:inline}
+  .msheet-foot .theme-toggle.with-label{white-space:nowrap}
+  /* hộp thoại: không vượt chiều cao màn hình, tự cuộn */
+  .gate-backdrop,.install-modal-back{overflow-y:auto;padding:max(18px,env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) max(18px,env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left))}
+  .gate-card,.install-modal{max-height:calc(var(--vvh,100dvh) - 36px);overflow-y:auto;overscroll-behavior:contain}
+  html.kb-open .gate-backdrop,html.kb-open .install-modal-back{place-items:start center;height:var(--vvh,100dvh);bottom:auto}
+  html.kb-open .mnav,html.kb-open .chat-launcher{display:none}
+  html.kb-open body.has-mnav{padding-bottom:0}
+  /* khung trợ lý AI */
+  body .chat-panel{width:min(390px,calc(100vw - 20px));height:min(570px,calc(var(--vvh,100dvh) - var(--mnav-h) - 110px))}
+  html.kb-open body .chat-panel{bottom:8px;height:calc(var(--vvh,100dvh) - 16px)}
+  body .chat-compose{padding-bottom:calc(11px + env(safe-area-inset-bottom))}
+  /* thanh đồng bộ: không đè lên nút điều hướng */
+  body .sync-banner{left:max(12px,env(safe-area-inset-left));max-width:calc(100vw - 24px);max-height:45dvh;overflow-y:auto}
+  .gt-wrap{padding-left:max(14px,env(safe-area-inset-left));padding-right:max(14px,env(safe-area-inset-right))}
+}
+
+/* ---- ≤700px ---- */
+@media(max-width:700px){
+  /* nút Trợ lý AI gọn (chỉ biểu tượng) để không che nút ghim/tải của hàng tài liệu */
+  body .chat-launcher,body.has-mnav .chat-launcher{width:48px;height:48px;padding:0;gap:0;justify-content:center;left:max(12px,env(safe-area-inset-left));right:auto}
+  body .chat-panel,body.has-mnav .chat-panel{left:10px;right:10px;width:auto;max-width:420px}
+  body .chat-launcher>span:not(.chat-launcher-icon){display:none}
+  body .chat-launcher-icon{background:transparent;width:32px;height:32px}
+  body .chat-launcher i{position:absolute;top:7px;right:7px}
+  /* ô nhập đủ 16px để iOS không tự phóng to */
+  body .chat-compose textarea,body .upl-file,body .upl-card select,body .form-panel textarea,body .lock-input-wrap input,body .lk-field input,body .lx-field input{font-size:16px}
+  body .office-ribbon select{font-size:16px;height:40px}
+  body .office-zoom-select{font-size:16px!important;height:38px!important;width:84px!important}
+  body .gate-actions button,body .upl-label{min-height:44px}
+  /* trang xem tài liệu: thanh trên gọn, tiêu đề đầy đủ nằm ngay dưới */
+  body .viewer-head{padding-left:max(10px,env(safe-area-inset-left));padding-right:max(10px,env(safe-area-inset-right))}
+  body .viewer-head>div:first-child>div:not([class]){flex:1;min-width:0}
+  body .viewer-head>div:first-child{width:100%;max-width:100%}
+  body .viewer-head>div:first-child>.btn{white-space:nowrap}
+  .viewer-fulltitle{display:block;padding:14px max(14px,env(safe-area-inset-left)) 6px}
+  .viewer-fulltitle h1{margin:0;font-size:19px;line-height:1.3;color:var(--c-ink);overflow-wrap:anywhere}
+  .viewer-fulltitle p{margin:5px 0 0;font-size:13px;line-height:1.45;color:var(--c-muted);overflow-wrap:anywhere}
+  body .main.document-detail{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+  /* thanh công cụ Word/Excel dính dưới thanh trên (không bị thanh trên che) */
+  body .preview-shell>.office-ribbon{top:calc(60px + env(safe-area-inset-top))}
+  /* thanh trang tính Excel nằm trên thanh thao tác cố định (trước đây bị che) */
+  body .sheet-bar{bottom:calc(66px + env(safe-area-inset-bottom))}
+  body .form-panel .btn.primary{min-height:48px}
+  body .form-panel .edit-save-row{flex-direction:column;align-items:stretch}
+  /* chấm điểm tiêu chí */
+  body .crit-wrap .metrics{margin-left:-12px;margin-right:-12px;padding-left:12px;padding-right:12px}
+  body .crit-detail{height:100dvh;padding-left:max(14px,env(safe-area-inset-left));padding-right:max(14px,env(safe-area-inset-right))}
+  body .crit-mark-btns .crit-mbtn:nth-child(4){grid-column:1/-1}
+  body .crit-save-in{display:block;position:sticky;bottom:0;z-index:3;margin:10px -14px 0;padding:10px 14px calc(10px + env(safe-area-inset-bottom));background:#fff;border-top:1px solid var(--c-line2)}
+  html.tech body .crit-save-in{background:#071a33}
+  /* trang sao lưu */
+  body .backup-page .viewer-head .btn{white-space:nowrap}
+  body .backup-grid{grid-template-columns:minmax(0,1fr)}
+  body .backup-grid>*,body .backup-card{min-width:0;overflow-wrap:anywhere}
+  html.kb-open body .viewer-head .actions{display:none}
+  html.kb-open body .main.document-detail{padding-bottom:16px}
+}
+
+/* ---- Giao diện tối ≤700px: các thành phần chấm điểm chưa có kiểu tối (trước đây nền trắng / chữ chìm) ---- */
+@media(max-width:700px){
+  html.tech .crit-id{background:#ffffff14;color:#d4e8f6}
+  html.tech .crit-pts{color:#9fb8cf}
+  html.tech .crit-ev a{background:#ffffff12;color:#cfe6f5}
+  html.tech .crit-ev.site>span{color:#a9c2d6}
+  html.tech .crit-mbtn{background:#ffffff0f;border-color:#8fc4ee33;color:#d4e8f6}
+  html.tech .crit-mbtn.on.crit-mbtn-du{background:#12936a33;border-color:#2fa37f;color:#7ee0bc}
+  html.tech .crit-mbtn.on.crit-mbtn-mot-phan{background:#d9a03233;border-color:#d9a032;color:#f2c46d}
+  html.tech .crit-mbtn.on.crit-mbtn-thieu{background:#d6584a33;border-color:#e0705f;color:#ff9d8f}
+}
+
+/* ---- Khung trợ lý AI & thông báo đồng bộ trên điện thoại: chữ đủ lớn, đúng màu theo giao diện ---- */
+@media(max-width:700px){
+  body .chat-notice{font-size:12px}
+  body .chat-foot{font-size:11px}
+  body .chat-head small{font-size:11.5px}
+  body .chat-head strong{font-size:13px}
+  body .chat-head>button{width:44px;height:44px}
+  body .chat-starters button{font-size:12.5px;min-height:40px}
+  body .sync-banner-actions .btn{height:40px;font-size:12.5px}
+  html.tech .chat-panel{background:#0b2142;border-color:#8fc4ee33}
+  html.tech .chat-notice{background:#ffffff0a;border-bottom-color:#8fc4ee22;color:#a9c2d6}
+  html.tech .chat-bubble{background:#ffffff10;border-color:#8fc4ee26;color:#d4e8f6}
+  html.tech .chat-row.user .chat-bubble{background:#0e6f8a55;border-color:#5fd0ff44;color:#eaf6ff}
+  html.tech .chat-starters button{background:#ffffff0a;border-color:#8fc4ee2b;color:#cfe6f5}
+  html.tech .chat-compose{border-top-color:#8fc4ee22}
+  html.tech .chat-compose textarea{background:#ffffff0d;border-color:#8fc4ee33;color:#eaf6ff}
+  html.tech .chat-foot{color:#8aa6bd}
+  html.tech .sync-banner .btn{background:#fff;color:#1d465f;border-color:#cdd9e2}
+  html.tech .gt-step-no{color:#04243a}
+}
+
+/* ---- Máy cảm ứng ≤950px: PDF mở bằng trình xem của máy (iframe PDF không cuộn/zoom tốt) ---- */
+@media(max-width:950px) and (pointer:coarse){
+  body .pdf-office-shell .pdf-preview{display:none}
+  body .pdf-office-shell .office-tool-row{flex-direction:column;overflow:visible;gap:10px;padding:6px 0}
+  body .pdf-office-shell .office-tool-button{width:100%;min-height:52px;justify-content:center;font-size:15px;border-radius:14px}
+  body .pdf-office-shell .office-tool-link:first-child{background:linear-gradient(135deg,var(--c-brand),var(--c-teal));color:#fff;border-color:transparent}
+  .gt-toc a,.qa-chip,.ms-chip,.folder-back{min-height:44px;display:inline-flex;align-items:center}
+  body .hero-link{display:inline-flex;align-items:center;min-height:44px}
+  .install-btn,.theme-toggle{min-height:44px}
+}
+
+/* ---- Điện thoại xoay ngang / màn hình thấp: thu gọn thanh cố định ---- */
+@media(max-width:950px) and (max-height:500px){
+  :root{--hdr-h:48px;--mnav-h:50px}
+  body .brand-symbol{width:34px;height:34px}
+  .mnav a,.mnav button{height:42px;gap:1px}
+  .mnav a svg,.mnav button svg{width:20px;height:20px}
+  .mnav a,.mnav button,.mnav .mnav-search em{font-size:10.5px}
+  .mnav .mnav-search>span{width:44px;height:44px;margin-top:-16px}
+  .mnav .mnav-search svg{width:21px;height:21px}
+  body .viewer-head{position:static}
+  body .viewer-head .actions{padding-top:6px;padding-bottom:calc(6px + env(safe-area-inset-bottom))}
+  body .viewer-head .actions .btn{min-height:40px}
+  body .main.document-detail{padding-bottom:calc(60px + env(safe-area-inset-bottom))}
+  body .preview-shell>.office-ribbon{top:0;max-height:40dvh}
+  body .sheet-bar{bottom:calc(54px + env(safe-area-inset-bottom))}
+  body .crit-detail .section-heading{padding-top:calc(6px + env(safe-area-inset-top))}
+  .msheet{max-height:94dvh}
+  body .layout .sidebar .chapter{min-height:42px}
+  body .chat-panel{height:calc(var(--vvh,100dvh) - var(--mnav-h) - 70px);bottom:calc(var(--mnav-h) + 10px + env(safe-area-inset-bottom))}
+  body .hero-art{display:none}
+  body .viewer-head{padding-top:8px;padding-bottom:8px}
+  body .viewer-head{flex-wrap:wrap}
+  body .viewer-head>div:first-child{flex:1 1 100%}
+  body .viewer-head .actions{display:flex;flex-direction:row;flex-wrap:wrap;gap:8px;flex:1 1 100%}
+  body .pdf-office-shell .office-tool-row{flex-direction:row;flex-wrap:wrap}
+  body .pdf-office-shell .office-tool-button{width:auto;flex:1 1 150px;min-height:44px}
 }

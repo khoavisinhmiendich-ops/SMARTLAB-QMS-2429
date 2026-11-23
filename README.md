@@ -105,3 +105,11 @@ Thanh công cụ có thêm: gạch ngang, chọn màu chữ/màu nền tùy ý, 
 4. **Drive → Supabase:** mở lại tài liệu đã lưu trữ thì nội dung **tự lấy về từ Drive** (nếu Drive lỗi sẽ báo lỗi rõ, không bao giờ coi là rỗng). Trang /backup còn cho nạp từng tệp hoặc nạp tất cả từ Drive vào Supabase (thêm mới, thay con trỏ bằng nội dung thật, bỏ qua bản cũ hơn; có tùy chọn ghi đè).
 5. Chỉ áp dụng khi dùng Supabase; khi lưu bằng tệp trên máy chủ (không có Supabase) không có gì để chuyển lên Drive.
 - **Tệp Word giấy ngang hiển thị đủ nội dung (vd. Nhật ký ra vào phòng xét nghiệm 31 ngày):** trình duyệt buộc mỗi cột phải rộng ít nhất bằng chữ + lề ô nên bảng nhiều cột hẹp bị nới rộng, cột tên bị ép hẹp và bảng tràn mép phải trang (mất cột ngày 25–31 và "Ghi chú"). Nay bảng được dựng lại đúng lưới cột, thụt lề và khổ trang của Word; bảng vẫn rộng hơn trang thì thu nhỏ đều cho lọt trang. Với bảng bố cục cố định trên trang ngang, cột lệch quá 15% so với Word cũng được chỉnh lại; các bảng đang hiển thị đúng không bị đổi. Cột rất hẹp (< 36 px) bỏ lề ô để số không bị xuống dòng từng ký tự.
+
+## Sao lưu Google Drive: chỉ dữ liệu đã nhập, nén zip
+
+- **Chỉ sao lưu bản ghi đã nhập dữ liệu** (có ghi chú hoặc nội dung Word/Excel đã chỉnh sửa). Bản ghi rỗng và con trỏ lưu trữ được bỏ qua. **Không sao lưu tệp gốc và không sao lưu tệp PDF.**
+- **Mỗi bản ghi nén thành một tệp `.zip`** trên Drive (`<tên tài liệu>__v<phiên bản>__<thời gian>.zip`), gồm `record.json` (dùng để khôi phục) và, nếu có, tệp Word `.docx` / Excel `.xlsx` đã nhập để mở xem trực tiếp. Sao lưu dữ liệu trình duyệt (IndexedDB) cũng nén zip.
+- Với tài liệu PDF, chỉ ghi chú/dữ liệu đã nhập (rất nhỏ) được lưu trong `record.json`; đặt `DRIVE_BACKUP_SKIP_PDF=1` trong `.env.local` nếu muốn bỏ cả phần này.
+- Khôi phục không đổi: nút "Nạp từ Drive" và tự khôi phục khi mở tài liệu đã lưu trữ đọc được cả `.zip` mới lẫn `.json` cũ đã có sẵn trên Drive. Các tệp cũ trên Drive không bị xóa hay đổi; bạn có thể tự xóa tay các tệp `.json`/`.docx` rời cũ để lấy lại dung lượng sau khi đã có bản `.zip` tương ứng.
+- Bản sao cục bộ trong `qms-backup-2429` (kể cả `replaced-files` khi thay tệp) không thay đổi: đó là lớp bảo vệ trên máy, không dùng dung lượng Drive.
