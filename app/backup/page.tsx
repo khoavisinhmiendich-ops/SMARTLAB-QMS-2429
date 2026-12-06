@@ -2,9 +2,10 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { idbAll, idbConflicts, type IdbRecord } from '@/lib/idb';
-import { bus, docLabel, flushPending, probe, refreshPending } from '@/lib/sync';
+import { bus, docLabel, flushPending, probe, refreshPending, resolveConflict, isGatedId } from '@/lib/sync';
+import PasskeyGate from '@/components/PasskeyGate';
 
-type DriveStatus = { hasClient: boolean; connected: boolean; source: string | null; folderName: string; afterDays: number; lastRun: any; email: string; connectedAt: string | null; supabaseConfigured: boolean; cronConfigured: boolean; live?: boolean; driveError?: string; driveErrorCode?: string };
+type DriveStatus = { hasClient: boolean; connected: boolean; source: string | null; folderName: string; afterDays: number; lastRun: any; autoBackup?: { enabled: boolean; days: number; lastAt: string | null; lastOk: boolean | null; lastCopied: number; lastFailed: number; lastError: string; inProgress: boolean; nextDue: string | null }; email: string; connectedAt: string | null; supabaseConfigured: boolean; cronConfigured: boolean; live?: boolean; driveError?: string; driveErrorCode?: string };
 type DFile = { id: string; name: string; size: number; modifiedTime: string; appProperties: Record<string, string> };
 const MSG: Record<string, string> = {
   connected: 'Đã kết nối Google Drive thành công.', denied: 'Bạn đã từ chối cấp quyền cho Google Drive.', badstate: 'Phiên kết nối hết hạn hoặc không hợp lệ: hãy bấm "Kết nối Google Drive" lại.',
@@ -36,6 +37,7 @@ export default function BackupPage() {
   const [local, setLocal] = useState<IdbRecord[]>([]);
   const [conflicts, setConflicts] = useState(0);
   const [banner, setBanner] = useState('');
+  const [gateOpen, setGateOpen] = useState(false);
   const add = (m: string) => setLog((l) => [new Date().toLocaleTimeString('vi-VN') + ' — ' + m, ...l].slice(0, 40));
 
   const loadLocal = useCallback(async () => { try { setLocal((await idbAll()).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))); setConflicts((await idbConflicts()).length); } catch { setLocal([]); } await refreshPending(); }, []);
@@ -84,14 +86,21 @@ export default function BackupPage() {
   const flushNow = () => run('flush', async () => {
     const p = await probe(); setNet(p);
     if (!p.ok) { bus.fail((p.kind as any) || 'server', p.message || 'Lỗi kết nối.'); add('Chưa đẩy được: ' + p.message); return; }
-    const r = await flushPending(); await loadLocal();
-    add(r.pushed ? 'Đã đẩy ' + r.pushed + ' thay đổi lên máy chủ.' : r.remaining ? 'Còn ' + r.remaining + ' thay đổi chưa đẩy được (xem thông báo lỗi).' : 'Không còn thay đổi nào chờ đồng bộ.');
+    const r = await flushPending({ force: true }); await loadLocal();
+    add(r.pushed ? 'Đã đẩy ' + r.pushed + ' thay đổi lên máy chủ.' : r.remaining ? 'Chưa đẩy được thay đổi nào (còn ' + r.remaining + ' chờ xử lý).' : 'Không còn thay đổi nào chờ đồng bộ.');
+    r.issues.forEach((x) => add('• ' + x.message));
+    if (r.remaining && !r.issues.length) add('• Còn ' + r.remaining + ' thay đổi chưa đẩy được: xem thông báo lỗi ở góc dưới.');
   });
   const backupLocal = () => run('local', async () => {
     const all = await idbAll(); const conf = await idbConflicts();
     const j: any = await api('/api/drive/local-backup', { method: 'POST', body: JSON.stringify({ records: all, conflicts: conf }) });
     add(j.ok === false ? 'Sao lưu dữ liệu trình duyệt lên Drive lỗi: ' + j.error : (j.count ? 'Đã sao lưu ' + j.count + ' bản ghi đã nhập từ trình duyệt lên Google Drive (gói zip ' + fmtBytes(j.bytes) + ').' : 'Không có bản ghi nào đã nhập dữ liệu để sao lưu.'));
   });
+  const resolve = (id: string, choice: 'mine' | 'server') => {
+    const label = docLabel(id);
+    if (!window.confirm(choice === 'mine' ? 'Ghi đè bản trên máy chủ bằng bản của bạn cho "' + label + '"?\n\nBản máy chủ hiện tại vẫn được giữ lại (mục "bản bị thay thế" và lịch sử sao lưu).' : 'Dùng bản máy chủ cho "' + label + '" và thay thế bản của bạn?\n\nBản của bạn vẫn được giữ lại ở mục "bản bị thay thế".')) return;
+    void run('resolve', async () => { const r = await resolveConflict(id, choice); add(r.message); await flushPending({ force: true }); await loadLocal(); });
+  };
   const exportLocal = async () => {
     const blob = new Blob([JSON.stringify({ schema: 'smartlab-qms-browser-backup-v1', saved_at: new Date().toISOString(), records: await idbAll(), conflicts: await idbConflicts() })], { type: 'application/json' });
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'smartlab-qms-trinh-duyet-' + new Date().toISOString().slice(0, 10) + '.json'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
@@ -136,6 +145,10 @@ export default function BackupPage() {
             </div>
             {!st.supabaseConfigured && <p className="meta">Chưa cấu hình Supabase nên chưa có dữ liệu để lưu trữ.</p>}
             {lr && <p className="meta">Lần chạy gần nhất ({fmtTime(lr.at)}, {lr.mode === 'due' ? 'lưu trữ' : 'sao lưu bản sao'}): xem {lr.scanned}, chuyển {lr.archived}, chép {lr.copied}, bỏ qua {lr.skipped}, lỗi {lr.failed}{lr.errors?.length ? ' — ' + lr.errors[0] : ''}.</p>}
+<<<<<<< HEAD
+=======
+            {st.autoBackup && <p className="meta"><b>Sao lưu tự động {st.autoBackup.days === 21 ? '3 tuần' : st.autoBackup.days + ' ngày'}/lần:</b> {!st.autoBackup.enabled ? 'đang tắt (DRIVE_AUTO_BACKUP=0).' : <>{st.autoBackup.lastAt ? 'lần gần nhất ' + fmtTime(st.autoBackup.lastAt) + (st.autoBackup.lastOk === false ? ' (CÓ LỖI: ' + st.autoBackup.lastFailed + ' bản ghi chưa sao lưu được' + (st.autoBackup.lastError ? ' — ' + st.autoBackup.lastError : '') + ')' : ' (' + st.autoBackup.lastCopied + ' bản ghi)') : 'chưa có lần nào'}; {st.autoBackup.inProgress ? 'đang chạy dở, sẽ tự tiếp tục.' : 'lần tới ' + (st.autoBackup.nextDue && /^\d{4}-/.test(st.autoBackup.nextDue) ? fmtTime(st.autoBackup.nextDue) : st.autoBackup.nextDue || '—') + '.'} Chỉ sao lưu phần mới/đã đổi từ lần trước.</>}</p>}
+>>>>>>> b0a0cac (sfdsf)
             <p className="meta">Chỉ sao lưu dữ liệu đã nhập (ghi chú, nội dung Word/Excel đã sửa), không sao lưu tệp gốc và PDF; mỗi bản ghi được nén thành một tệp <code>.zip</code> (gồm <code>record.json</code> và tệp Word/Excel đã nhập). Tự động: máy chủ Node kiểm tra mỗi 6 giờ; trên Vercel dùng lịch trong <code>vercel.json</code> (cần đặt <code>CRON_SECRET</code>{st.cronConfigured ? ' — đã đặt' : ' — chưa đặt'}). Mở lại tài liệu đã lưu trữ thì nội dung tự lấy về từ Drive.</p>
           </>
         )}
@@ -164,11 +177,12 @@ export default function BackupPage() {
         <h3>4. Dữ liệu trong trình duyệt này (IndexedDB)</h3>
         <div className="backup-actions"><button className="btn" disabled={!!busy || !st?.connected || !local.length} onClick={backupLocal}>Sao lưu lên Google Drive</button><button className="btn" disabled={!local.length} onClick={exportLocal}>Tải về tệp JSON</button></div>
         {!local.length ? <p className="meta">Chưa có dữ liệu nào trong trình duyệt này.</p> : (
-          <div className="backup-table"><table><thead><tr><th>Tài liệu</th><th>Trạng thái</th><th>Phiên bản máy chủ</th><th>Lưu lúc</th></tr></thead>
-            <tbody>{local.slice(0, 60).map((r) => (<tr key={r.id}><td><Link href={'/documents/' + encodeURIComponent(r.id)}>{docLabel(r.id)}</Link></td><td>{r.conflict ? 'xung đột — cần chọn bản' : r.unsynced ? 'chờ đồng bộ' : 'đã đồng bộ'}</td><td>{r.rev ?? '—'}</td><td>{fmtTime(r.savedAt || r.updatedAt)}</td></tr>))}</tbody></table></div>
+          <div className="backup-table"><table><thead><tr><th>Tài liệu</th><th>Trạng thái</th><th>Xử lý</th><th>Phiên bản máy chủ</th><th>Lưu lúc</th></tr></thead>
+            <tbody>{[...local].sort((a, b) => (Number(!!b.unsynced) - Number(!!a.unsynced)) || (b.updatedAt || 0) - (a.updatedAt || 0)).slice(0, 60).map((r) => { const gated = !!r.unsynced && !r.conflict && isGatedId(r.id); return (<tr key={r.id}><td><Link href={'/documents/' + encodeURIComponent(r.id)}>{docLabel(r.id)}</Link></td><td>{r.conflict ? 'xung đột — cần chọn bản' : gated ? 'chờ đồng bộ — cần passkey' : r.unsynced ? 'chờ đồng bộ' : 'đã đồng bộ'}</td><td>{r.conflict ? (<><button className="btn" disabled={!!busy} onClick={() => resolve(r.id, 'mine')}>Giữ bản của tôi</button> <button className="btn" disabled={!!busy} onClick={() => resolve(r.id, 'server')}>Dùng bản máy chủ</button></>) : gated ? <button className="btn" disabled={!!busy} onClick={() => setGateOpen(true)}>Nhập passkey</button> : '—'}</td><td>{r.rev ?? '—'}</td><td>{fmtTime(r.savedAt || r.updatedAt)}</td></tr>); })}</tbody></table></div>
         )}
       </section>
 
+      <PasskeyGate open={gateOpen} name="Các BM khác" onClose={() => setGateOpen(false)} onUnlocked={() => { setGateOpen(false); void flushNow(); }} />
       {log.length > 0 && <section className="backup-card"><h3>Nhật ký</h3><div className="backup-log">{log.map((l, i) => <div key={i}>{l}</div>)}</div></section>}
     </main>
   );

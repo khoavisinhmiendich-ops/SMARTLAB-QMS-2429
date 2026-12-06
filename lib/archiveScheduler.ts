@@ -1,4 +1,5 @@
 import { runArchive } from './archive';
+import { runAutoBackup } from './autoBackup';
 import { driveConnection } from './drive';
 import { supabaseConfig } from './storage';
 // Khi chạy bằng máy chủ Node liên tục (npm start / Docker): mỗi 6 giờ kiểm tra và tự chuyển các bản ghi cũ hơn N ngày lên Google Drive.
@@ -8,6 +9,8 @@ async function tick() {
   try {
     const sb = supabaseConfig(); const c = await driveConnection();
     if (!(sb.hasUrl && sb.hasKey) || !c.hasClient || !c.connected) return;
+    // Sao lưu tự động 3 tuần/lần (chỉ chạy khi đến hạn); chia nhiều lượt cho tới khi quét xong.
+    for (let i = 0; i < 40; i++) { const r = await runAutoBackup({ maxMs: 40000 }); if (!r.ran || !r.state.inProgress) break; }
     await runArchive({ mode: 'due', limit: 60, maxMs: 45000 });
   } catch (e) { console.warn('[archive] lần chạy tự động lỗi:', e instanceof Error ? e.message : e); }
 }

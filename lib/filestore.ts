@@ -11,6 +11,15 @@ import {auditLog} from './security';
 export type FileRecord={document_id:string;user_id:string;data:unknown;updated_at:string;version?:number};
 const dir=()=>process.env.QMS_DATA_DIR?path.resolve(process.env.QMS_DATA_DIR):path.join(process.cwd(),'.data','records');
 const fileFor=(documentId:string,userId:string)=>path.join(dir(),crypto.createHash('sha1').update(documentId+'|'+userId).digest('hex')+'.json');
+// Liệt kê mọi bản ghi đang lưu bằng file (dùng cho báo cáo biểu mẫu đã điền). Chỉ đọc.
+export async function listRecords(userId='anonymous'):Promise<FileRecord[]>{
+ const out:FileRecord[]=[];
+ try{for(const f of await fs.readdir(dir())){
+  if(!f.endsWith('.json'))continue;
+  try{const r=JSON.parse(await fs.readFile(path.join(dir(),f),'utf8')) as FileRecord;if(r&&r.document_id&&r.user_id===userId)out.push(r);}catch{/* tệp hỏng: bỏ qua */}
+ }}catch{/* chưa có thư mục */}
+ return out;
+}
 export async function canWrite():Promise<boolean>{
  try{await fs.mkdir(dir(),{recursive:true});await fs.access(dir(),fsConstants.W_OK);return true;}catch{return false;}
 }

@@ -22,7 +22,7 @@ export function driveEnv() {
 }
 
 // ---- trạng thái lưu trên đĩa (refresh token, thư mục, lần chạy gần nhất) ----
-export type DriveState = { refreshToken?: string; folderId?: string; email?: string; connectedAt?: string; lastRun?: unknown };
+export type DriveState = { refreshToken?: string; folderId?: string; email?: string; connectedAt?: string; lastRun?: unknown; autoBackup?: Record<string, unknown> };
 const stateDir = () => (process.env.QMS_STATE_DIR ? path.resolve(process.env.QMS_STATE_DIR) : path.join(process.cwd(), '.data'));
 const stateFile = () => path.join(stateDir(), 'drive.json');
 export async function readState(): Promise<DriveState> {

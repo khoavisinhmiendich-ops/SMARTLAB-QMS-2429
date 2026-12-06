@@ -5,11 +5,11 @@
 
 export type Req = { label: string; re: RegExp };
 export type Mark = '' | '*' | '***'; // (*) bắt buộc mọi mức; (***) bắt buộc để đạt mức 3 trở lên
-export type Criterion = { id: string; ch: number; n: number; pts: number; mark: Mark; title: string; req: Req[]; site: boolean };
+export type Criterion = { id: string; ch: number; n: number; pts: number; mark: Mark; title: string; req: Req[]; site: boolean; anyOf?: number[][] }; // anyOf: nhóm chỉ số trong req mà CHỈ CẦN CÓ MỘT (tiêu chí có chữ "hoặc")
 export type EvDoc = { id: string; title: string; path: string; chapter: string; hidden?: boolean };
 export type Status = 'du' | 'mot-phan' | 'thieu' | 'tai-cho';
 export type Manual = Record<string, 'du' | 'mot-phan' | 'thieu'>;
-export type CritResult = { id: string; status: Status; earned: number; manual?: boolean; matched: { label: string; docs: { id: string; title: string; path: string }[] }[]; missing: string[] };
+export type CritResult = { id: string; status: Status; earned: number; manual?: boolean; anyOf?: { labels: string[]; ok: boolean }[]; matched: { label: string; docs: { id: string; title: string; path: string }[] }[]; missing: string[] };
 export type ChapterSummary = { ch: number; name: string; count: number; max: number; du: number; motPhan: number; thieu: number; taiCho: number; earned: number; pct: number; mandatory: { star: number; starOk: number; tri: number; triOk: number } };
 
 export const CHAPTERS: { ch: number; name: string }[] = [
@@ -249,31 +249,44 @@ const ROWS: Row[] = [
   ['12.27', 1, '***', 'Phân công nhân viên an toàn giám sát chương trình an toàn của PXN', [K.nvAt, BM('5.1.1.07', 'Sổ phân công công việc')]],
 ];
 
+// Tiêu chí có chữ "hoặc" và có từ 2 hồ sơ trở lên: chỉ cần MỘT trong các hồ sơ của nhóm là đủ (chỉ số theo thứ tự trong req).
+// Đã rà soát: 5.16 (mới đưa vào sử dụng HOẶC sau sửa chữa), 8.11 (nội kiểm định lượng HOẶC định tính), 9.6 (hệ thống hỏng HOẶC bảo trì). 8.9 chỉ có 1 hồ sơ nên không đổi.
+export const ANY_OF: Record<string, number[][]> = { '5.16': [[0, 1]], '8.11': [[0, 1]], '9.6': [[0, 1]] };
+// Giải thích cho cán bộ đánh giá: vì sao chấm "một trong hai" và lưu ý khi đánh giá thực tế.
+export const ANY_OF_NOTE: Record<string, string> = {
+  '5.16': 'Tiêu chí nêu hai tình huống (thiết bị mới đưa vào sử dụng / sau sửa chữa): chỉ cần có hồ sơ của một tình huống là đủ để chấm. Khi đánh giá thực tế, cán bộ sẽ hỏi bằng chứng ở tình huống đã từng xảy ra tại PXN (thiết bị mới nhập, thiết bị vừa sửa): hãy chuẩn bị cả hai nếu có.',
+  '8.11': 'PXN chỉ cần có phiếu nội kiểm của loại xét nghiệm mình thực hiện (định lượng hoặc định tính). Lưu ý: nếu PXN có CẢ HAI nhóm xét nghiệm (ví dụ định lượng trên máy miễn dịch và test nhanh định tính) thì khi đánh giá thực tế phải có nội kiểm cho cả hai nhóm, vì tiêu chí này là bắt buộc (*).',
+  '9.6': 'Chỉ cần có một trong hai hồ sơ (quy trình quản lý thông tin hoặc phiếu kiểm tra sao lưu). Lưu ý: cán bộ đánh giá thường hỏi kế hoạch dự phòng bằng văn bản khi hệ thống LIS/phần mềm hỏng hoặc bảo trì (ghi sổ tay, trả kết quả thủ công, khôi phục dữ liệu) nên nên có cả hai.',
+};
 export const CRITERIA: Criterion[] = ROWS.map(([id, pts, mark, title, req, site]) => {
   const [ch, n] = id.split('.').map(Number);
-  return { id, ch, n, pts, mark, title, req, site: !!site };
+  return { id, ch, n, pts, mark, title, req, site: !!site, anyOf: ANY_OF[id] };
 });
 
 // ---- Chấm điểm theo thư viện hiện có -----------------------------------------------------------------
 // Đủ hồ sơ = 100% điểm; một phần = 50% điểm (mức "Đạt một phần" của bảng kiểm); thiếu = 0.
 // Tiêu chí chỉ kiểm chứng được tại chỗ (không có hồ sơ nào chứng minh): "tai-cho", chưa tính điểm cho tới khi đánh giá thực tế.
-export function evaluate(docs: EvDoc[]) {
+export function evaluate(docs: EvDoc[], opts: { andOnly?: boolean } = {}) {
   const norm = (s: string) => s.normalize('NFC');
   const hay = docs.map((d) => ({ d, t: norm(`${d.title}`) }));
   const results: Record<string, CritResult> = {};
   for (const c of CRITERIA) {
     const matched: CritResult['matched'] = []; const missing: string[] = [];
-    for (const r of c.req) {
-      const hit = hay.filter((h) => r.re.test(h.t)).map((h) => h.d);
-      if (hit.length) matched.push({ label: r.label, docs: hit.filter((d) => !d.hidden).slice(0, 4).map((d) => ({ id: d.id, title: d.title, path: d.path })) });
-      else missing.push(r.label);
-    }
+    const hits = c.req.map((r) => hay.filter((h) => r.re.test(h.t)).map((h) => h.d));
+    const groups = opts.andOnly ? [] : (c.anyOf || []);
+    const grouped = new Set(groups.flat());
+    c.req.forEach((r, i) => {
+      if (hits[i].length) matched.push({ label: r.label, docs: hits[i].filter((d) => !d.hidden).slice(0, 4).map((d) => ({ id: d.id, title: d.title, path: d.path })) });
+      else if (!grouped.has(i)) missing.push(r.label);
+    });
+    // Nhóm "một trong các hồ sơ": có ít nhất một hồ sơ là đạt nhóm; chưa có hồ sơ nào thì báo thiếu cả nhóm.
+    for (const g of groups) if (!g.some((i) => hits[i].length)) missing.push('Một trong ' + g.length + ' hồ sơ: ' + g.map((i) => c.req[i].label).join(' HOẶC '));
     let status: Status; let earned = 0;
     if (!c.req.length) status = 'tai-cho';
     else if (!missing.length) { status = 'du'; earned = c.pts; }
     else if (!matched.length) status = 'thieu';
     else { status = 'mot-phan'; earned = c.pts / 2; }
-    results[c.id] = { id: c.id, status, earned, matched, missing };
+    results[c.id] = { id: c.id, status, earned, matched, missing, ...(groups.length ? { anyOf: groups.map((g) => ({ labels: g.map((i) => c.req[i].label), ok: g.some((i) => hits[i].length) })) } : {}) };
   }
   return { results, ...summarize(results) };
 }

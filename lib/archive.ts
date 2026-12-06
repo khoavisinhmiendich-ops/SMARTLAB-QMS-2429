@@ -23,7 +23,7 @@ function readable(docId: string): string {
   try { const s = Buffer.from(docId, 'base64url').toString('utf8'); if (/[\\/]/.test(s) || /\.(docx|xlsx|pdf)$/i.test(s)) base = s.split(/[\\/]/).pop() || s; } catch { /* dùng mã gốc */ }
   return base.replace(/\.(docx|xlsx|pdf)$/i, '').replace(/[^\p{L}\p{N}._ -]+/gu, '_').trim().slice(0, 70) || 'record';
 }
-export type ArchiveRun = { at: string; mode: 'due' | 'copy'; afterDays: number; scanned: number; archived: number; copied: number; skipped: number; raced: number; failed: number; bytes: number; errors: string[]; durationMs: number; done: boolean };
+export type ArchiveRun = { at: string; mode: 'due' | 'copy'; afterDays: number; scanned: number; archived: number; copied: number; skipped: number; raced: number; failed: number; bytes: number; errors: string[]; durationMs: number; done: boolean; cursor?: string };
 let running = false;
 
 type Row = { id: string; document_id: string; form_id?: string | null; user_id: string; data: any; version?: number | null; created_at?: string; updated_at: string };
@@ -69,7 +69,7 @@ async function editedFile(row: Row, ver: number, folder: string): Promise<{ name
 }
 const payloadOf = (row: Row, ts: string) => ({ schema: SCHEMA, document_id: row.document_id, form_id: row.form_id ?? null, user_id: row.user_id, version: Number(row.version) || 0, created_at: row.created_at, updated_at: row.updated_at, archived_at: ts, data: row.data });
 
-export async function runArchive(opts: { mode?: 'due' | 'copy'; limit?: number; afterDays?: number; maxMs?: number } = {}): Promise<ArchiveRun> {
+export async function runArchive(opts: { mode?: 'due' | 'copy'; limit?: number; afterDays?: number; maxMs?: number; after?: string } = {}): Promise<ArchiveRun> {
   if (running) throw new DriveError('busy', 'Một lần sao lưu khác đang chạy: hãy đợi rồi thử lại.');
   const db = supabase();
   if (!db) throw new DriveError('no_supabase', 'Chưa cấu hình Supabase nên không có dữ liệu để sao lưu lên Drive.');
@@ -79,7 +79,7 @@ export async function runArchive(opts: { mode?: 'due' | 'copy'; limit?: number; 
   try {
     const folder = await ensureFolder();
     const cutoff = new Date(Date.now() - afterDays * 86400000).toISOString();
-    let cursor = ''; let worked = 0;
+    let cursor = opts.after || ''; let worked = 0; // after: tiếp tục từ mốc updated_at của lượt trước (sao lưu tự động chia nhiều lượt)
     outer: while (true) {
       let q = db.from('form_records').select('id,document_id,form_id,user_id,data,version,created_at,updated_at').order('updated_at', { ascending: true }).limit(20);
       if (mode === 'due') q = q.lt('updated_at', cutoff);
@@ -89,14 +89,18 @@ export async function runArchive(opts: { mode?: 'due' | 'copy'; limit?: number; 
       const rows = (got.data || []) as Row[];
       if (!rows.length) break;
       for (const row of rows) {
-        cursor = row.updated_at; run.scanned++;
+        const prevCursor = cursor; cursor = row.updated_at; run.scanned++;
         if (isStub(row.data)) { run.skipped++; continue; }
         const text = JSON.stringify(row.data ?? {});
         if (mode === 'due' && Buffer.byteLength(text) < MIN_BYTES) { run.skipped++; continue; }
         if (!row.data || (typeof row.data === 'object' && !Object.keys(row.data).length)) { run.skipped++; continue; }
         if (process.env.DRIVE_BACKUP_SKIP_PDF === '1' && isPdfDoc(row.document_id)) { run.skipped++; continue; }
         if (!hasEnteredData(row.data)) { run.skipped++; continue; } // chỉ sao lưu bản ghi ĐÃ NHẬP dữ liệu (ghi chú / nội dung Word-Excel đã sửa)
+<<<<<<< HEAD
         if (worked >= limit || Date.now() - t0 > maxMs) { run.done = false; break outer; }
+=======
+        if (worked >= limit || Date.now() - t0 > maxMs) { run.done = false; cursor = prevCursor; break outer; } // bản ghi này chưa xử lý: lượt sau bắt đầu lại từ đây
+>>>>>>> b0a0cac (sfdsf)
         try {
           const ver = Number(row.version) || 0;
           if (mode === 'copy' && await driveHas(folder, row.document_id, ver)) { run.skipped++; continue; } // phiên bản này đã có trên Drive
@@ -117,11 +121,12 @@ export async function runArchive(opts: { mode?: 'due' | 'copy'; limit?: number; 
           run.archived++;
         } catch (e) {
           run.failed++; if (run.errors.length < 5) run.errors.push((e instanceof Error ? e.message : String(e)) + ' [' + readable(row.document_id) + ']');
-          if (e instanceof DriveError && ['quota', 'invalid_grant', 'network', 'not_connected', 'api_disabled'].includes(e.code)) { run.done = false; break outer; } // lỗi chung: dừng sớm
+          if (e instanceof DriveError && ['quota', 'invalid_grant', 'network', 'not_connected', 'api_disabled'].includes(e.code)) { run.done = false; cursor = prevCursor; break outer; } // lỗi chung: dừng sớm (bản ghi lỗi được thử lại ở lượt sau)
         }
       }
       if (rows.length < 20) break;
     }
+    run.cursor = cursor;
   } finally {
     run.durationMs = Date.now() - t0; running = false;
   }
