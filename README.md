@@ -113,8 +113,6 @@ Thanh công cụ có thêm: gạch ngang, chọn màu chữ/màu nền tùy ý, 
 - Với tài liệu PDF, chỉ ghi chú/dữ liệu đã nhập (rất nhỏ) được lưu trong `record.json`; đặt `DRIVE_BACKUP_SKIP_PDF=1` trong `.env.local` nếu muốn bỏ cả phần này.
 - Khôi phục không đổi: nút "Nạp từ Drive" và tự khôi phục khi mở tài liệu đã lưu trữ đọc được cả `.zip` mới lẫn `.json` cũ đã có sẵn trên Drive. Các tệp cũ trên Drive không bị xóa hay đổi; bạn có thể tự xóa tay các tệp `.json`/`.docx` rời cũ để lấy lại dung lượng sau khi đã có bản `.zip` tương ứng.
 - Bản sao cục bộ trong `qms-backup-2429` (kể cả `replaced-files` khi thay tệp) không thay đổi: đó là lớp bảo vệ trên máy, không dùng dung lượng Drive.
-<<<<<<< HEAD
-=======
 
 ## Sao lưu tự động 3 tuần/lần và cảnh báo khi nhập dữ liệu
 
@@ -125,4 +123,3 @@ Thanh công cụ có thêm: gạch ngang, chọn màu chữ/màu nền tùy ý, 
 2. *Nhập dữ liệu bị mất hiển thị:* nếu nội dung Word đang nhập bỗng biến mất mà không phải do người dùng thao tác, app giữ bản đầy đủ gần nhất, báo và cho **Khôi phục nội dung** (bản sao cũng nằm ở mục “bản bị thay thế”). Người dùng tự xóa không bị cảnh báo.
 3. *Không lưu được:* sau ≥2 lần lưu lỗi liên tiếp hiện cảnh báo rõ kèm nút **Tải bản sao dữ liệu**; nếu không lưu được cả trong trình duyệt (IndexedDB) thì cảnh báo khẩn và chặn đóng nhầm trang.
 4. *Hỏi lưu tạm:* khi mạng yếu/chập chờn kéo dài lúc đang nhập hoặc còn dữ liệu chờ, app hỏi “Bạn có muốn lưu tạm trên trình duyệt không?”. Chọn “Lưu tạm” thì app ngừng gửi lên máy chủ; khi hai lần kiểm tra liên tiếp thành công, app **tự đẩy dữ liệu lưu tạm lên máy chủ** và báo “Đã đồng bộ”. Bấm “Đẩy lên ngay” để đẩy sớm.
->>>>>>> b0a0cac (sfdsf)

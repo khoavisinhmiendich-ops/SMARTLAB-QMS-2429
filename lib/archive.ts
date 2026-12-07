@@ -96,11 +96,7 @@ export async function runArchive(opts: { mode?: 'due' | 'copy'; limit?: number; 
         if (!row.data || (typeof row.data === 'object' && !Object.keys(row.data).length)) { run.skipped++; continue; }
         if (process.env.DRIVE_BACKUP_SKIP_PDF === '1' && isPdfDoc(row.document_id)) { run.skipped++; continue; }
         if (!hasEnteredData(row.data)) { run.skipped++; continue; } // chỉ sao lưu bản ghi ĐÃ NHẬP dữ liệu (ghi chú / nội dung Word-Excel đã sửa)
-<<<<<<< HEAD
-        if (worked >= limit || Date.now() - t0 > maxMs) { run.done = false; break outer; }
-=======
         if (worked >= limit || Date.now() - t0 > maxMs) { run.done = false; cursor = prevCursor; break outer; } // bản ghi này chưa xử lý: lượt sau bắt đầu lại từ đây
->>>>>>> b0a0cac (sfdsf)
         try {
           const ver = Number(row.version) || 0;
           if (mode === 'copy' && await driveHas(folder, row.document_id, ver)) { run.skipped++; continue; } // phiên bản này đã có trên Drive

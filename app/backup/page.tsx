@@ -145,10 +145,7 @@ export default function BackupPage() {
             </div>
             {!st.supabaseConfigured && <p className="meta">Chưa cấu hình Supabase nên chưa có dữ liệu để lưu trữ.</p>}
             {lr && <p className="meta">Lần chạy gần nhất ({fmtTime(lr.at)}, {lr.mode === 'due' ? 'lưu trữ' : 'sao lưu bản sao'}): xem {lr.scanned}, chuyển {lr.archived}, chép {lr.copied}, bỏ qua {lr.skipped}, lỗi {lr.failed}{lr.errors?.length ? ' — ' + lr.errors[0] : ''}.</p>}
-<<<<<<< HEAD
-=======
             {st.autoBackup && <p className="meta"><b>Sao lưu tự động {st.autoBackup.days === 21 ? '3 tuần' : st.autoBackup.days + ' ngày'}/lần:</b> {!st.autoBackup.enabled ? 'đang tắt (DRIVE_AUTO_BACKUP=0).' : <>{st.autoBackup.lastAt ? 'lần gần nhất ' + fmtTime(st.autoBackup.lastAt) + (st.autoBackup.lastOk === false ? ' (CÓ LỖI: ' + st.autoBackup.lastFailed + ' bản ghi chưa sao lưu được' + (st.autoBackup.lastError ? ' — ' + st.autoBackup.lastError : '') + ')' : ' (' + st.autoBackup.lastCopied + ' bản ghi)') : 'chưa có lần nào'}; {st.autoBackup.inProgress ? 'đang chạy dở, sẽ tự tiếp tục.' : 'lần tới ' + (st.autoBackup.nextDue && /^\d{4}-/.test(st.autoBackup.nextDue) ? fmtTime(st.autoBackup.nextDue) : st.autoBackup.nextDue || '—') + '.'} Chỉ sao lưu phần mới/đã đổi từ lần trước.</>}</p>}
->>>>>>> b0a0cac (sfdsf)
             <p className="meta">Chỉ sao lưu dữ liệu đã nhập (ghi chú, nội dung Word/Excel đã sửa), không sao lưu tệp gốc và PDF; mỗi bản ghi được nén thành một tệp <code>.zip</code> (gồm <code>record.json</code> và tệp Word/Excel đã nhập). Tự động: máy chủ Node kiểm tra mỗi 6 giờ; trên Vercel dùng lịch trong <code>vercel.json</code> (cần đặt <code>CRON_SECRET</code>{st.cronConfigured ? ' — đã đặt' : ' — chưa đặt'}). Mở lại tài liệu đã lưu trữ thì nội dung tự lấy về từ Drive.</p>
           </>
         )}
